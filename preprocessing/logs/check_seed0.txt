@@ -1,0 +1,24 @@
+test F: mean |prevalence - population| = 0.09 pct points (max 0.29)
+test M: mean |prevalence - population| = 0.05 pct points (max 0.21)
+test: 22433 images, female share 0.435
+
+Training sets - female disease prevalence (%), compared with all women / all men in NIH
+              all women  all men   full    f43    f30    f20    f10    f05
+Cardiomegaly       3.01     2.06   3.04   3.06   3.05   3.01   2.56   2.89
+Emphysema          1.86     2.54   1.89   1.87   1.85   1.79   1.86   1.79
+Pneumothorax       5.30     4.29   5.31   5.29   5.28   5.30   5.31   5.25
+Mass               4.62     5.57   4.62   4.49   4.58   4.61   4.61   4.63
+Hernia             0.27     0.15   0.28   0.27   0.25   0.28   0.31   0.22
+Effusion          12.06    11.74  12.03  11.90  11.95  11.92  12.02  11.46
+No Finding        54.20    53.56  54.23  54.20  54.03  54.21  54.18  53.91
+
+Mean |female prevalence - all women| vs |female prevalence - all men| over 14 findings (pct points)
+  full  women: to-women 0.01  to-men 0.55 | men: to-men 0.01 | n_women=34106, Hernia+ women=94
+  f43   women: to-women 0.05  to-men 0.56 | men: to-men 0.04 | n_women=19667, Hernia+ women=54
+  f30   women: to-women 0.04  to-men 0.54 | men: to-men 0.02 | n_women=13721, Hernia+ women=34
+  f20   women: to-women 0.04  to-men 0.53 | men: to-men 0.02 | n_women=9147, Hernia+ women=26
+  f10   women: to-women 0.05  to-men 0.51 | men: to-men 0.01 | n_women=4574, Hernia+ women=14
+  f05   women: to-women 0.13  to-men 0.49 | men: to-men 0.02 | n_women=2287, Hernia+ women=5
+
+sizes: {'full': (78443, 11244), 'f43': (45737, 6532), 'f30': (45737, 6532), 'f20': (45737, 6532), 'f10': (45737, 6532), 'f05': (45737, 6532)}
+ALL CHECKS PASSED

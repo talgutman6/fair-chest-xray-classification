@@ -1,0 +1,14 @@
+[1] data loaders
+  sizes: train 45737 val 6532 test 22433 | train female share 0.050
+  train (augmented): image (16, 3, 224, 224) range [-2.12, 2.64] mean 0.34 | label (16, 14) positives 9 | sex (16,) women 0/16
+  val: image (16, 3, 224, 224) range [-2.12, 2.61] mean 0.11 | label (16, 14) positives 15 | sex (16,) women 1/16
+  test: image (16, 3, 224, 224) range [-2.12, 2.62] mean 0.70 | label (16, 14) positives 17 | sex (16,) women 8/16
+[2] DenseNet-121 (torchvision, IMAGENET1K_V1)
+  DenseNet-121: loss 0.7285 -> 0.1755 in 25 steps (7.17 s per step of 32 images on this CPU)
+  penultimate features (4, 1024)
+[3] ViT-S/16 (timm vit_small_patch16_224.augreg_in21k_ft_in1k)
+  timm normalisation: mean (0.5, 0.5, 0.5) std (0.5, 0.5, 0.5) input (3, 224, 224)
+  ViT input range [-1.00, 1.00] (expected about [-1, 1])
+  ViT-S/16: loss 0.7668 -> 0.0175 in 25 steps (5.85 s per step of 32 images on this CPU)
+  CLS features (4, 384)
+SMOKE TEST PASSED

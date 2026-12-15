@@ -1,0 +1,24 @@
+{
+  "n_train": 45737,
+  "n_val": 6532,
+  "seed": 0,
+  "pool_seed": 2026,
+  "ratios": {
+    "f43": 0.43,
+    "f30": 0.3,
+    "f20": 0.2,
+    "f10": 0.1,
+    "f05": 0.05
+  },
+  "views": null,
+  "pool_images": {
+    "train": 78443,
+    "val": 11244,
+    "test": 22433
+  },
+  "pool_patients": {
+    "train": 20942,
+    "val": 3122,
+    "test": 6741
+  }
+}

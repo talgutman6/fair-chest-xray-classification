@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Data: images and metadata are NOT in git (see README, "Data")
+data/
+
+# Training outputs
+outputs/
+runs/
+checkpoints/
+lightning_logs/
+wandb/
+*.pt
+*.pth
+*.ckpt
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

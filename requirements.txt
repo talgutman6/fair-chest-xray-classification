@@ -1,0 +1,16 @@
+# Exact pins: these two decide whether splits/ is reproduced bit-identically (see README).
+numpy==2.5.3
+pandas==3.0.5
+
+# Preprocessing
+opencv-python-headless>=5.0,<5.1
+scikit-image>=0.26
+
+# Training / evaluation. Install torch + torchvision for your machine first
+# (CUDA build on the GPU machine: https://pytorch.org/get-started/locally/), tested with 2.15 / 0.29.
+torch>=2.15
+torchvision>=0.29
+timm>=1.0.32
+scikit-learn>=1.10
+scipy>=1.18
+tqdm
