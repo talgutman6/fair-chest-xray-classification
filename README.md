@@ -37,6 +37,7 @@ src/
 tests/
   test_evaluate.py      evaluate.py on synthetic predictions with known answers
   test_plugin.py        a method using every plug-in point runs through train.py (also a worked example)
+HYPERPARAMETERS.md      shared settings and experiment rules (agreed by the team, then frozen)
 splits/                 the split CSVs (in git, about 68 MB)
 data/                   NOT in git: metadata and images (see "Data")
 outputs/                NOT in git: training runs
@@ -137,6 +138,7 @@ python src/train.py --ratio f10 --seed 0 --backbone vit_s16     --method baselin
 - Use `--tag` to keep a hyper-parameter variant in its own folder.
 
 **Shared settings, the same for every method.** These are starting values; confirm them as a team, then freeze them.
+The full list, the evaluation rules, the method knobs and the open decisions are in [HYPERPARAMETERS.md](HYPERPARAMETERS.md).
 
 | | DenseNet-121 | ViT-S/16 |
 |---|---|---|
