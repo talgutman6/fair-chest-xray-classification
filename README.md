@@ -34,9 +34,12 @@ src/
   evaluate.py           the shared evaluation (per-sex AUC, gap, TPR/FNR/FPR, bootstrap CIs)
   methods/              one file per method; base.py defines the plug-in points, baseline.py is the reference
   smoke_test.py         end-to-end check: data -> DenseNet-121 and ViT-S/16
+  image_cache.py        packs the PNGs into one array for fast loading (train.py --cache-dir; speed only)
+kaggle/                 running batches of trainings on Kaggle GPUs from your computer (see kaggle/README.md)
 tests/
   test_evaluate.py      evaluate.py on synthetic predictions with known answers
   test_plugin.py        a method using every plug-in point runs through train.py (also a worked example)
+  test_kaggle.py        the Kaggle pipeline end to end on this machine (cache, batch, restart, entry script)
 HYPERPARAMETERS.md      shared settings and experiment rules (agreed by the team, then frozen)
 splits/                 the split CSVs (in git, about 68 MB)
 data/                   NOT in git: metadata and images (see "Data")

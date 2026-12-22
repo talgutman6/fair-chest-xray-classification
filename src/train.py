@@ -32,6 +32,7 @@ import torch.nn.functional as F
 from sklearn.metrics import roc_auc_score
 from torch.utils.data import DataLoader
 
+from image_cache import ImageCache
 from methods import METHODS, get_method
 from models import BACKBONES, Classifier
 from nih_dataset import CLASSES, NIHDataset
@@ -52,6 +53,8 @@ def parse_args(argv=None):
     ap.add_argument("--method-args", default="{}", help='JSON with method knobs, e.g. \'{"lam": 0.1}\'')
     ap.add_argument("--tag", default="", help="suffix for the run folder, e.g. a hyper-parameter variant")
     ap.add_argument("--img-dir", default="data/NIH/preproc_224x224")
+    ap.add_argument("--cache-dir", default=None,
+                    help="read images from an image_cache.py cache instead of the PNGs (speed only)")
     ap.add_argument("--splits", default="splits")
     ap.add_argument("--out", default="outputs")
     ap.add_argument("--epochs", type=int, default=20)
@@ -85,14 +88,18 @@ def restrict(ds, n, seed):
     ds.data = ds.data.iloc[idx].reset_index(drop=True)
     ds.paths = [ds.paths[i] for i in idx]
     ds.labels, ds.sex = ds.labels[idx], ds.sex[idx]
+    if ds.cache_rows is not None:
+        ds.cache_rows = ds.cache_rows[idx]
     return ds
 
 
 def build_loaders(a, method, mean, std):
     d = os.path.join(a.splits, f"seed{a.seed}", a.ratio)
-    train = NIHDataset(os.path.join(d, "train.csv"), a.img_dir, augmentation=True, mean=mean, std=std)
-    val = NIHDataset(os.path.join(d, "val.csv"), a.img_dir, mean=mean, std=std)
-    test = NIHDataset(os.path.join(a.splits, "test.csv"), a.img_dir, mean=mean, std=std)
+    cache = ImageCache(a.cache_dir) if a.cache_dir else None
+    kw_ds = dict(mean=mean, std=std, cache=cache)
+    train = NIHDataset(os.path.join(d, "train.csv"), a.img_dir, augmentation=True, **kw_ds)
+    val = NIHDataset(os.path.join(d, "val.csv"), a.img_dir, **kw_ds)
+    test = NIHDataset(os.path.join(a.splits, "test.csv"), a.img_dir, **kw_ds)
     restrict(train, a.limit_train, a.seed)
     restrict(val, a.limit_eval, a.seed)
     restrict(test, a.limit_eval, a.seed)
