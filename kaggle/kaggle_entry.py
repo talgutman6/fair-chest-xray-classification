@@ -34,6 +34,9 @@ def main():
         sh(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"])
     except (OSError, subprocess.CalledProcessError):
         print("no GPU visible", flush=True)
+        if not os.environ.get("ENTRY_REPO_DIR"):     # on Kaggle: never train for hours on the CPU
+            sys.exit("STOP: the session has no GPU. Is the Kaggle account phone-verified, and was the "
+                     "notebook pushed with an accelerator (kaggle/push.py does this)?")
 
     repo = os.environ.get("ENTRY_REPO_DIR")
     if not repo:

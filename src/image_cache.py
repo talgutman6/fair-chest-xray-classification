@@ -3,9 +3,14 @@ image_cache.py - pack the 224x224 PNGs into one uint8 array on local disk, for f
 
 Why: a Kaggle GPU session has only 4 CPU cores, and the input folder is a network mount. Opening
 and decoding ~100k small PNGs every epoch can leave the GPU waiting. The cache is decoded once per
-session (a few minutes), then every training process maps the same file (np.load mmap_mode='r'),
+session, then every training process maps the same file (np.load mmap_mode='r'),
 so the operating system keeps it in RAM once, however many runs and workers read it.
 The pixel values are exactly the PNG values: the cache changes speed only, never results.
+
+Reading uses many threads (default 64), not one process per core: on the Kaggle input mount each
+file takes ~0.1 s to arrive but ~1 ms to decode, so the time is spent waiting, and waiting threads
+cost no CPU. With 4 processes a Kaggle session read only ~30 images/s (74,702 images in 42 min).
+OpenCV releases Python's lock while it reads and decodes, so the threads really run in parallel.
 
 Files written to <cache_dir>:
   images_uint8.npy   N x 224 x 224 uint8, one row per image
@@ -18,7 +23,7 @@ Usage:
 import argparse
 import os
 import time
-from multiprocessing import Pool
+from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import numpy as np
@@ -43,7 +48,7 @@ def is_complete(cache_dir):
     return os.path.exists(os.path.join(cache_dir, ARRAY)) and os.path.exists(os.path.join(cache_dir, NAMES))
 
 
-def build_cache(img_dir, cache_dir, names=None, workers=None, chunk=2048):
+def build_cache(img_dir, cache_dir, names=None, threads=64, chunk=2048):
     """Decode the PNGs (all of img_dir, or only `names`) into cache_dir. Returns the number of images.
     Writes to temporary names first, so an interrupted build is never mistaken for a complete one."""
     if names is None:
@@ -54,11 +59,13 @@ def build_cache(img_dir, cache_dir, names=None, workers=None, chunk=2048):
     arr = np.lib.format.open_memmap(tmp_arr, mode="w+", dtype=np.uint8, shape=(len(names), SIZE, SIZE))
     t0 = time.time()
     paths = [os.path.join(img_dir, n) for n in names]
-    with Pool(workers or os.cpu_count()) as pool:
+    with ThreadPoolExecutor(threads) as pool:
         for start in range(0, len(paths), chunk):
-            arr[start:start + chunk] = np.stack(pool.map(_read, paths[start:start + chunk], chunksize=64))
+            for i, img in enumerate(pool.map(_read, paths[start:start + chunk]), start):   # keeps the order
+                arr[i] = img
             done = min(start + chunk, len(paths))
-            print(f"  cache {done}/{len(paths)} images  {time.time() - t0:.0f}s", flush=True)
+            el = time.time() - t0
+            print(f"  cache {done}/{len(paths)} images  {el:.0f}s  ({done / max(el, 1e-9):.0f} images/s)", flush=True)
     arr.flush()
     del arr
     with open(os.path.join(cache_dir, NAMES + ".part"), "w") as f:
@@ -109,10 +116,10 @@ def main():
     ap.add_argument("--img-dir", required=True)
     ap.add_argument("--cache-dir", required=True)
     ap.add_argument("--csv", action="append", default=None, help="only the images of these CSVs (repeatable)")
-    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("--threads", type=int, default=64, help="files read at the same time")
     a = ap.parse_args()
     names = names_from_csvs(a.csv) if a.csv else None
-    build_cache(a.img_dir, a.cache_dir, names, a.workers)
+    build_cache(a.img_dir, a.cache_dir, names, a.threads)
 
 
 if __name__ == "__main__":

@@ -57,8 +57,11 @@ python kaggle/fetch.py <you>/baseline-densenet121
 1. `kaggle_entry.py` clones the repo at `--ref` and installs `timm` if it's missing.
    It never installs `requirements.txt`; Kaggle's preinstalled PyTorch is used.
 2. `run_batch.py` builds an **image cache**: the PNGs of the runs packed once into one array on local
-   disk (about 5 GB, a few minutes). All runs read it from RAM instead of opening 100k small files over
-   the network. The pixel values are identical; only the speed changes.
+   disk (about 4–6 GB). All runs read it from RAM instead of opening 100k small files over
+   the network. The pixel values are identical; only the speed changes. It reads 64 files at a time
+   (threads): Kaggle's input folder makes each file wait ~0.1 s, so 4 processes managed only ~50 images/s
+   while 64 threads reach ~570 images/s, about 2–3 min for the 75k images of a 10-run batch
+   (measured with `kaggle/read_speed_test.py`, a no-GPU notebook).
 3. One training per GPU at a time. Each finished run is evaluated right away (`metrics.json` with
    bootstrap CIs).
 4. At the end: `outputs/summary_<backbone>_<method>.csv` (one row per run), `outputs/_logs/`

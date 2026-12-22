@@ -59,7 +59,7 @@ def make_splits(root):
 
 def check_cache(splits, cache_dir):
     csv = os.path.join(splits, "seed0", "f05", "val.csv")
-    build_cache(IMG, cache_dir, names_from_csvs([csv]), workers=4)
+    build_cache(IMG, cache_dir, names_from_csvs([csv]), threads=8)
     plain = NIHDataset(csv, IMG)
     cached = NIHDataset(csv, IMG, cache=ImageCache(cache_dir))
     for i in range(0, len(plain), 7):
