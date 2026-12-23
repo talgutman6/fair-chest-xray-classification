@@ -829,6 +829,7 @@ a93363cb8adf43e9696ac2bbce75c14a  splits/seed1/f05/train.csv
 - **Full grid:** about 7 configurations (baseline + 2 variants × 3 approaches) × 5 ratios × 3 seeds × 2 architectures ≈ 170+ runs, which is too many.
 - **Plan:** DenseNet on everything; ViT on the 10 % and 43 % ratios only. That is about 85 runs; add ratios if time allows.
 - **Time per run:** neither paper reports training time; an earlier estimate of about 2 h per run in the chat was *not* verified. Measure the time per epoch in the smoke test and multiply by the run count before committing to the grid. Use mixed precision and the pre-resized images.
+- **Measured (2026-12-22/23, Kaggle T4, mixed precision):** 1 DenseNet-121 epoch on 45,737 images ≈ 3.9 min; a full run (8–10 epochs with early stopping, plus evaluation) took 31–38 min. Two runs at a time on the two T4s, with no slowdown. 10 runs used 3.2 GPU-hours, so Kaggle's 30 GPU-hours a week cover about 90 DenseNet runs. All runs are logged in `RUNS.md`.
 
 ---
 

@@ -41,6 +41,7 @@ tests/
   test_plugin.py        a method using every plug-in point runs through train.py (also a worked example)
   test_kaggle.py        the Kaggle pipeline end to end on this machine (cache, batch, restart, entry script)
 HYPERPARAMETERS.md      shared settings and experiment rules (agreed by the team, then frozen)
+RUNS.md                 log of every Kaggle batch: what ran, which code, status, results
 splits/                 the split CSVs (in git, about 68 MB)
 data/                   NOT in git: metadata and images (see "Data")
 outputs/                NOT in git: training runs

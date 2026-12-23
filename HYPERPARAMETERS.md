@@ -94,6 +94,12 @@ To decide:
 | Each mitigation method: same grid | 20 each |
 | First runs (before everything else) | baseline DenseNet-121, f43 and f05, seed 0: measure epoch time and check the f05 gap |
 
+Progress (details in [RUNS.md](RUNS.md)):
+- 2026-12-22: only DenseNet-121 for now; ViT later. Measured on a Kaggle T4: 1 epoch ≈ 4 min, so a full run ≈ 45 min.
+- 2026-12-22: baseline DenseNet-121, all 5 ratios × seeds 0 1 (10 runs), launched on Kaggle with these PROPOSED settings.
+- 2026-12-23: that baseline is complete. Real time: 31–38 min per run (8–10 epochs), 3.2 GPU-hours for all 10 runs.
+  Results and a first reading are in RUNS.md.
+
 To decide:
 - [ ] Who runs the ViT version of each method (suggestion: each owner runs their own methods on both backbones).
 - [ ] If compute is short: drop ViT for some methods, or drop seed 1? (Decide after the epoch time is known.)
