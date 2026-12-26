@@ -54,6 +54,20 @@ FNR / FPR = missed findings / false alarms at the per-finding threshold set to F
 | f10 | 0.817 | 0.817 | 0.817 | −0.000 |
 | f05 | 0.813 | 0.812 | 0.813 | +0.000 |
 
+**Mean of the 2 seeds, missed findings (FNR) and false alarms (FPR)**: averaged over the 13 findings, at the
+per-finding threshold set to FPR 20 % on the whole validation set and applied to both sexes:
+
+| Ratio | FNR women | FNR men | W − M | FPR women | FPR men | W − M |
+|---|---|---|---|---|---|---|
+| f43 | 0.321 | 0.309 | +0.013 | 0.196 | 0.212 | −0.017 |
+| f30 | 0.316 | 0.306 | +0.009 | 0.198 | 0.208 | −0.010 |
+| f20 | 0.313 | 0.310 | +0.004 | 0.201 | 0.206 | −0.005 |
+| f10 | 0.324 | 0.313 | +0.011 | 0.200 | 0.201 | −0.001 |
+| f05 | 0.338 | 0.325 | +0.012 | 0.195 | 0.203 | −0.008 |
+
+Per finding, f43 → f05: nodule FNR women 0.465 → 0.562 (men 0.435 → 0.447); pneumothorax women 0.206 → 0.255
+(men 0.270 → 0.261); atelectasis women 0.410 → 0.432 (men 0.321 → 0.335). No CIs on these seed means yet.
+
 **Per finding, mean of the 2 seeds** (women's AUC and the gap; women positives in the test set in brackets):
 
 | Finding (women +) | Women f43 | Women f05 | Change | Gap f43 | Gap f20 | Gap f05 |
