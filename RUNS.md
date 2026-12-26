@@ -83,10 +83,62 @@ FNR / FPR = missed findings / false alarms at the per-finding threshold set to F
 - Some gaps exist at every ratio, even f43: pneumonia, mass and pleural thickening favour women; atelectasis,
   cardiomegaly and emphysema favour men. The share does not create these; the hypothesis is only that it widens them.
 - Caveats: only 2 seeds, and bootstrap CIs exist for the macro gap only (each about ±0.012, all include 0).
-  The per-finding numbers have no CIs yet. Hernia has only 26 positive women, so its numbers are noise.
+  The per-finding numbers have no CIs here; see the paired test below, which is much tighter. Hernia has only 26 positive women, so its numbers are noise.
 - Missed findings: women's FNR is higher than men's in every run (by 0.001–0.021), most at f05 seed 0.
 - Validation AUC (0.82–0.83) does not fall at f05. Validation follows the training share, so at f05 it is 95 % men
   and cannot show the women's drop (the open question in HYPERPARAMETERS.md section B).
+
+### Paired test: are the changes real? (2026-12-23)
+
+`python src/compare_ratios.py outputs/densenet121/baseline --ref f43 --ratios f30 f20 f10 f05 --seeds 0 1`
+(full tables in `outputs/densenet121/baseline/compare_f43.md` / `.csv`). It compares each ratio with f43
+**on the same test patients**:
+- Seeds are paired (seed k vs seed k) and averaged.
+- Uncertainty comes from 2,000 patient-level bootstrap resamples, stratified by sex, each applied to all models at once.
+- p values are two-sided bootstrap p; Holm = corrected over the 13 findings.
+- "Women − men" = Δwomen − Δmen. Negative means women lose more than men, i.e. the gap widens.
+- No choice was made with the test set: checkpoints and thresholds were fixed on validation.
+
+**Macro AUC (13 findings), change from f43:**
+
+| Ratio | Δ women [95 % CI] | p | Δ men [95 % CI] | p | Women − men [95 % CI] | p | Δ women seed 0 / 1 | Δ men seed 0 / 1 |
+|---|---|---|---|---|---|---|---|---|
+| f30 | +0.000 [−0.002, +0.003] | 0.69 | +0.003 [+0.001, +0.005] | 0.01 | −0.003 [−0.006, +0.001] | 0.15 | +0.002 / −0.001 | −0.000 / +0.006 |
+| f20 | −0.001 [−0.004, +0.002] | 0.66 | +0.004 [+0.001, +0.006] | 0.001 | −0.004 [−0.008, −0.001] | 0.03 | +0.001 / −0.002 | +0.001 / +0.007 |
+| f10 | −0.004 [−0.007, +0.000] | 0.05 | +0.003 [−0.000, +0.005] | 0.06 | −0.006 [−0.011, −0.002] | 0.006 | −0.006 / −0.002 | −0.002 / +0.007 |
+| f05 | **−0.009 [−0.012, −0.005]** | <0.001 | −0.002 [−0.005, +0.001] | 0.19 | **−0.006 [−0.011, −0.002]** | 0.005 | −0.009 / −0.008 | −0.006 / +0.002 |
+
+**Per finding, f05 vs f43** (findings with a women's change of at least 0.01 or a significant result):
+
+| Finding | Women AUC | Δ women [95 % CI] | p (Holm) | Δ men | Women − men [95 % CI] | p (Holm) |
+|---|---|---|---|---|---|---|
+| Pneumothorax | 0.850 → 0.824 | −0.026 [−0.044, −0.010] | <0.001 (<0.001) | −0.004 | −0.021 [−0.043, −0.003] | 0.024 (0.28) |
+| Nodule | 0.757 → 0.732 | −0.025 [−0.041, −0.010] | 0.002 (0.024) | −0.001 | −0.024 [−0.044, −0.005] | 0.018 (0.23) |
+| Atelectasis | 0.801 → 0.790 | −0.011 [−0.018, −0.003] | 0.004 (0.044) | −0.002 | −0.008 [−0.017, +0.001] | 0.09 (0.80) |
+| Fibrosis | 0.817 → 0.805 | −0.012 [−0.030, +0.004] | 0.16 (1.0) | +0.002 | −0.013 [−0.036, +0.009] | 0.24 (1.0) |
+| Mass | 0.829 → 0.818 | −0.010 [−0.023, +0.003] | 0.13 (1.0) | −0.005 | −0.005 [−0.022, +0.011] | 0.56 (1.0) |
+| Pleural thickening | 0.801 → 0.791 | −0.010 [−0.022, +0.004] | 0.14 (1.0) | −0.004 | −0.006 [−0.023, +0.013] | 0.55 (1.0) |
+| Infiltration | 0.696 → 0.688 | −0.009 [−0.016, −0.001] | 0.022 (0.22) | −0.003 | −0.006 [−0.015, +0.004] | 0.22 (1.0) |
+
+Men: no finding changes significantly at any ratio.
+
+**Pneumothorax, women's change from f43:** f30 +0.003, f20 −0.008, f10 −0.018, f05 −0.026.
+The women − men difference at f10 is −0.026 [−0.047, −0.009], Holm p 0.039: the only per-finding gap widening
+that survives the correction.
+
+**What it shows:**
+- **At f05 the drop for women is real**, as far as test-set noise goes. Macro −0.009, CI excluding 0; both seeds
+  agree (−0.009 / −0.008). Men show no significant change.
+- **Women lose more than men.** The macro women − men difference is −0.006 at f10 and at f05 (p 0.006 / 0.005):
+  the gap widens.
+- **The effect is graded**, not a step. For women's macro AUC: f30 0.000, f20 −0.001, f10 −0.004, f05 −0.009.
+  Pneumothorax gives 0.003, −0.008, −0.018, −0.026.
+- **Three findings drop for women at f05 after correction:** pneumothorax and nodule (about −0.025 each) and atelectasis
+  (−0.011). Pneumothorax and atelectasis are the two findings Larrazabal showed as examples.
+- **Limitation, training noise.** The bootstrap covers test-set noise only, not training (seed) noise. The two seeds
+  can differ by up to about 0.008 in men's macro change (f20: +0.001 vs +0.007; f10: −0.002 vs +0.007).
+  That is as large as the f10 and f20 effects. The f05 result is consistent across both seeds; the f10/f20 ones need
+  more seeds (Larrazabal used 20 runs, Seyyed-Kalantari 5).
 
 ## Read speed test (`read-speed-test` v1)
 

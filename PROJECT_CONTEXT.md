@@ -23,7 +23,7 @@
 
 **Goal.**
 - Quantify how much a controlled shortage of female images in the training set hurts diagnosis of women, the minority group.
-- Compare approaches that reduce the gap, on two fundamentally different architectures.
+- Compare approaches that reduce the gap, on DenseNet-121.
 - Explain *why* each approach works, using analysis of the learned representations.
 
 **Framing** (agreed after discussion). No large public chest X-ray dataset has a strong natural female minority (see section 6). So the project is framed as *a controlled study of which methods protect an under-represented demographic group, with sex as the test case*. This is the same methodology as Larrazabal et al., who created the imbalance artificially. An optional extension tests the winning method on a natural minority (section 9).
@@ -52,7 +52,7 @@
 | imbalance | Controlled female share: **43 % (natural), 30, 20, 10, 5 %**. Total training size is fixed across ratios, so data quantity does not confound the result. |
 | disease distribution | **Each sex keeps its own real disease distribution.** Larrazabal forced women's counts to equal men's; we deliberately do not. |
 | test set | **One fixed, natural test set for all runs** (≈43.5 % women), also stored split by sex. |
-| architectures | DenseNet-121 is the main architecture, on the full grid. A ViT-S/16 or DeiT-S (ImageNet-pretrained, via `timm`) runs all methods on **only the 10 % and 50 %/43 % ratios**, to save compute. Neither paper used a transformer; this is the original contribution. |
+| architecture | DenseNet-121 (ImageNet-pretrained) only, on the full grid. A second architecture was planned in the proposal and dropped (decided 2026-12-26). |
 | methods | Originally 5. The *men-undersampling* method was **dropped**: it throws data away, and loss re-weighting is its "soft" version. Final: 4 approaches (section 4). |
 | metrics | Per-sex AUC and the gap; sensitivity and false-positive rate at a fixed threshold; overall and worst-group AUC; seeds with bootstrap confidence intervals. Not accuracy. |
 | analysis | PCA/t-SNE of penultimate features coloured by sex and disease; a linear sex probe; KS tests on score distributions (Glocker's toolkit). |
@@ -93,11 +93,6 @@ L_BCE = -(1/14) * sum_k [ y_k log p_k + (1 - y_k) log(1 - p_k) ]
    # sex_logits = sex_head(h)                         # multitask
    ```
 
-The ViT simply **replaces the backbone**. Heads, losses and methods are unchanged, so write the code modularly. For ViT use AdamW, a lower learning rate and warm-up. The questions the ViT answers:
-- Is its gap curve steeper (transformers are data-hungry)?
-- Does augmentation help it more?
-- Does it encode sex more strongly?
-- Optional: compare attention maps with DenseNet saliency maps.
 
 ---
 
@@ -112,8 +107,8 @@ The ViT simply **replaces the backbone**. Heads, losses and methods are unchange
 - **Also report** overall AUC and worst-group AUC. Closing the gap by hurting men is not a success.
 - **Statistics:** 3 seeds, and bootstrap confidence intervals on the test set (resample with replacement about 1000 times). A gap counts as real only if its interval excludes 0.
 - **Hernia:** too rare for reliable per-sex AUC in small sets (only 4–6 positive women in the 5 % set). Report a 13-finding macro-AUC, or flag Hernia separately.
-- **Main figure:** x = female share in training, y = AUC gap, one line per method and architecture.
-- **Representation analysis:** extract the penultimate features (1024-d for DenseNet; the CLS token for ViT), standardise, then PCA/t-SNE coloured by sex and by disease.
+- **Main figure:** x = female share in training, y = AUC gap, one line per method.
+- **Representation analysis:** extract the penultimate features (1024-d for DenseNet-121), standardise, then PCA/t-SNE coloured by sex and by disease.
   - If the sex direction aligns with the disease direction, that is a possible bias source.
   - Add a linear sex probe and KS tests on per-group score distributions.
 
@@ -826,8 +821,8 @@ a93363cb8adf43e9696ac2bbce75c14a  splits/seed1/f05/train.csv
 
 ## 8. Experiment grid and compute
 
-- **Full grid:** about 7 configurations (baseline + 2 variants × 3 approaches) × 5 ratios × 3 seeds × 2 architectures ≈ 170+ runs, which is too many.
-- **Plan:** DenseNet on everything; ViT on the 10 % and 43 % ratios only. That is about 85 runs; add ratios if time allows.
+- **Full grid:** about 7 configurations (baseline + 2 variants × 3 approaches) × 5 ratios × 3 seeds ≈ 105 runs.
+- **Plan:** DenseNet-121 on everything (the second architecture was dropped).
 - **Time per run:** neither paper reports training time; an earlier estimate of about 2 h per run in the chat was *not* verified. Measure the time per epoch in the smoke test and multiply by the run count before committing to the grid. Use mixed precision and the pre-resized images.
 - **Measured (2026-12-22/23, Kaggle T4, mixed precision):** 1 DenseNet-121 epoch on 45,737 images ≈ 3.9 min; a full run (8–10 epochs with early stopping, plus evaluation) took 31–38 min. Two runs at a time on the two T4s, with no slowdown. 10 runs used 3.2 GPU-hours, so Kaggle's 30 GPU-hours a week cover about 90 DenseNet runs. All runs are logged in `RUNS.md`.
 
@@ -844,6 +839,8 @@ a93363cb8adf43e9696ac2bbce75c14a  splits/seed1/f05/train.csv
 ---
 
 ## 10. Proposal text (Hebrew, as last agreed; the submitted .docx template had a one-page limit)
+
+Kept as submitted. Since then the second architecture (a small transformer) was dropped; the project uses DenseNet-121 only.
 
 **שם הפרויקט**
 השפעת חוסר איזון מגדרי בדאטה על מסווגי רנטגן חזה, והשוואה בין גישות לצמצום הפער
@@ -901,7 +898,6 @@ a93363cb8adf43e9696ac2bbce75c14a  splits/seed1/f05/train.csv
 - Sagawa et al. 2020, *Distributionally Robust Neural Networks for Group Shifts* (Group DRO): https://arxiv.org/abs/1911.08731
 - Ganin & Lempitsky 2015, *Unsupervised Domain Adaptation by Backpropagation* (gradient reversal): https://arxiv.org/abs/1409.7495
 - Zhang et al. 2018, *mixup: Beyond Empirical Risk Minimization*: https://arxiv.org/abs/1710.09412
-- Dosovitskiy et al. 2021, *An Image is Worth 16x16 Words* (ViT): https://arxiv.org/abs/2010.11929
 - Wang et al. 2017, *ChestX-ray8* (the NIH dataset): https://arxiv.org/abs/1705.02315
 - Yi et al. 2022, *Demographic Reporting in Publicly Available Chest Radiograph Data Sets*: source of the sex-distribution survey numbers.
 - Jaeger et al. 2014, *Two public chest X-ray datasets for computer-aided screening of pulmonary diseases* (Shenzhen / Montgomery): https://pmc.ncbi.nlm.nih.gov/articles/PMC4256233
@@ -911,7 +907,6 @@ a93363cb8adf43e9696ac2bbce75c14a  splits/seed1/f05/train.csv
 - https://github.com/biomedia-mira/chexploration (`faf41b3`): PyTorch Lightning DenseNet, multitask, analysis notebooks
 - https://github.com/brucechou1983/CheXNet-Keras (`b80afc8`): base of GenderBias; CSV format origin
 - https://github.com/mlmed/torchxrayvision (`7d4bc53`): source of `Data_Entry_2017_v2020.csv.gz`
-- https://github.com/huggingface/pytorch-image-models (`timm`): ViT-S/16 and DeiT-S pretrained weights
 
 **Data**
 - NIH ChestX-ray14: https://nihcc.app.box.com/v/ChestXray-NIHCC (mirror: https://www.kaggle.com/datasets/nih-chest-xrays/data)

@@ -4,7 +4,7 @@ kaggle/push.py copies it into kaggle/build/<name>/ with REF and BATCH_ARGS fille
 
 What it does:
   1. clones the GitHub repo at REF (a branch, tag or commit) into local scratch space;
-  2. installs timm only if the Kaggle image lacks it (never the pinned requirements.txt);
+  2. uses Kaggle's preinstalled PyTorch (never installs the pinned requirements.txt);
   3. runs kaggle/run_batch.py with BATCH_ARGS: the image cache goes to scratch space, the results
      to /kaggle/working/outputs (saved as the notebook's output), plus one zip of them.
 
@@ -46,11 +46,6 @@ def main():
         sh(["git", "-C", repo, "checkout", "--quiet", REF])
     commit = subprocess.check_output(["git", "-C", repo, "rev-parse", "--short", "HEAD"], text=True).strip()
     print(f"code: {REPO_URL} @ {REF} ({commit})", flush=True)
-
-    try:
-        import timm  # noqa: F401
-    except ImportError:
-        sh([sys.executable, "-m", "pip", "install", "--quiet", "timm"])
 
     out = os.path.join(WORK, "outputs")
     args = ["--out", out, "--cache-dir", os.path.join(TMP, "cache"), "--zip", os.path.join(WORK, "outputs.zip")]

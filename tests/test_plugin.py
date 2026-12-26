@@ -3,7 +3,7 @@ test_plugin.py - proves a new method plugs into train.py through src/methods/ on
 a 50/50 sex-balanced sampler, a dataset wrapper, a batch transform, an extra sex head and a two-part loss.
 It is also a worked example for writing a method. Runs a tiny CPU training (needs the resized images).
 
-Run:  python tests/test_plugin.py [--img-dir data/NIH/preproc_224x224] [--backbone densenet121|vit_s16]
+Run:  python tests/test_plugin.py [--img-dir data/NIH/preproc_224x224] [--backbone densenet121]
 """
 import argparse
 import os

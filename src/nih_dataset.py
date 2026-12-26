@@ -31,8 +31,7 @@ class NIHDataset(Dataset):
     def __init__(self, csv_file, img_dir, augmentation=False, pseudo_rgb=True, normalize=True,
                  mean=None, std=None, cache=None):
         """mean/std: per-channel normalisation of the backbone's pretrained weights.
-        Default = ImageNet (torchvision DenseNet-121, timm DeiT-S). timm ViT-S 'augreg' weights use
-        0.5/0.5 - take them from timm.data.resolve_data_config(model=m).
+        Default = ImageNet mean/std (torchvision DenseNet-121).
         cache: optional image_cache.ImageCache; images are then read from it instead of the PNG
         files (same pixel values, faster)."""
         self.data = pd.read_csv(csv_file)

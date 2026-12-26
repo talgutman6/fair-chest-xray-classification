@@ -4,7 +4,7 @@ Deep Learning 0460217, Technion.
 
 We train classifiers for the 14 NIH ChestX-ray14 findings on training sets with a controlled share of
 female images (43 % = natural, 30, 20, 10, 5 %), measure how much the under-represented group (women)
-loses, and compare methods that close the gap, on DenseNet-121 and a ViT-S/16.
+loses, and compare methods that close the gap, on DenseNet-121.
 Full background, design decisions and references: [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
 ## Who does what
@@ -29,11 +29,11 @@ preprocessing/          build and verify the data (done, see below)
   logs/                 outputs of the verification runs
 src/
   nih_dataset.py        PyTorch Dataset + make_loaders() for the split CSVs
-  models.py             backbones (densenet121, vit_s16) + Classifier (disease head, returns logits + features)
+  models.py             DenseNet-121 backbone + Classifier (disease head, returns logits + features)
   train.py              the shared training loop - every method runs through it unchanged
   evaluate.py           the shared evaluation (per-sex AUC, gap, TPR/FNR/FPR, bootstrap CIs)
   methods/              one file per method; base.py defines the plug-in points, baseline.py is the reference
-  smoke_test.py         end-to-end check: data -> DenseNet-121 and ViT-S/16
+  smoke_test.py         end-to-end check: data -> DenseNet-121
   image_cache.py        packs the PNGs into one array for fast loading (train.py --cache-dir; speed only)
 kaggle/                 running batches of trainings on Kaggle GPUs from your computer (see kaggle/README.md)
 tests/
@@ -118,20 +118,13 @@ batch = next(iter(train_dl))
 # batch["index"]: row in the CSV, to join predictions back to "Image Index"
 ```
 
-- Normalisation defaults to ImageNet mean/std, which is right for torchvision DenseNet-121 and timm DeiT-S.
-- timm ViT-S `augreg` weights expect mean = std = 0.5. Pass them in:
-
-  ```python
-  cfg = timm.data.resolve_data_config(model=vit)
-  make_loaders(..., mean=cfg["mean"], std=cfg["std"])
-  ```
+- Normalisation is ImageNet mean/std, matching the torchvision DenseNet-121 weights.
 - Training-time augmentation (flip + affine, as in chexploration) is applied in the loader, the same for every method.
 
 ## Training
 
 ```bash
 python src/train.py --ratio f10 --seed 0 --backbone densenet121 --method baseline
-python src/train.py --ratio f10 --seed 0 --backbone vit_s16     --method baseline
 # quick check on a CPU: add  --limit-train 256 --limit-eval 256 --epochs 1
 ```
 
@@ -144,11 +137,11 @@ python src/train.py --ratio f10 --seed 0 --backbone vit_s16     --method baselin
 **Shared settings, the same for every method.** These are starting values; confirm them as a team, then freeze them.
 The full list, the evaluation rules, the method knobs and the open decisions are in [HYPERPARAMETERS.md](HYPERPARAMETERS.md).
 
-| | DenseNet-121 | ViT-S/16 |
-|---|---|---|
-| optimizer | Adam, lr 1e-4, no weight decay | AdamW, lr 5e-5, weight decay 0.05 |
-| schedule | lr × 0.1 when val loss stops improving (patience 1) | 1-epoch warm-up, then cosine |
-| both | batch 64, at most 20 epochs, early stop after 3 epochs without improvement | |
+| | DenseNet-121 |
+|---|---|
+| optimizer | Adam, lr 1e-4, no weight decay |
+| schedule | lr × 0.1 when val loss stops improving (patience 1) |
+| training | batch 64, at most 20 epochs, early stop after 3 epochs without improvement |
 
 **Checkpoint rule:** the lowest validation BCE of the disease head. This is the same rule for every method, so methods are compared on equal terms.
 
@@ -160,7 +153,7 @@ The full list, the evaluation rules, the method knobs and the open decisions are
 | `log.csv` | per epoch: train loss (+ method extras), val loss, val macro-AUC, lr, seconds |
 | `best.pt` | the best checkpoint (not in git) |
 | `predictions_val.csv`, `predictions_test.csv` | `Image Index, Patient ID, sex_label`, then `label_*`, `prob_*`, `logit_*` for the 14 findings |
-| `features_val.npy`, `features_test.npy` | penultimate features (1024-d DenseNet / 384-d ViT, float16), same row order as the predictions; for PCA / t-SNE / sex probe |
+| `features_val.npy`, `features_test.npy` | penultimate features (1024-d, float16), same row order as the predictions; for PCA / t-SNE / sex probe |
 
 ## Evaluation
 
@@ -220,13 +213,13 @@ python tests/test_plugin.py --backbone densenet121    # tiny CPU training, needs
 - **Images:** `verify_preproc.py` passes. 112,120 images, none missing from any split CSV, none corrupt or blank.
 - **Networks:** `src/smoke_test.py --ratio f05` passes:
   - batch shapes are right, and labels and sex match the CSVs;
-  - loss falls on a fixed batch for both DenseNet-121 (0.73 → 0.18) and ViT-S/16 (0.77 → 0.02);
-  - the penultimate features come out at 1024-d (DenseNet) and 384-d (ViT CLS).
+  - loss falls on a fixed batch for DenseNet-121 (0.73 → 0.18);
+  - the penultimate features come out at 1024-d.
 - **Compute:** a CPU step of 32 images takes about 7 s, so training has to run on a GPU.
 - **Shared core:**
-  - `train.py` runs end to end on CPU for both backbones and writes every output file.
+  - `train.py` runs end to end on CPU and writes every output file.
   - `evaluate.py` reads those outputs back.
   - `tests/test_evaluate.py` passes. Perfect scores give AUC 1, random scores give AUC 0.50 and an FPR of 0.20 at the threshold, and a built-in gap is detected with a CI excluding 0.
-  - `tests/test_plugin.py` passes on both backbones. A 50/50 sampler moves women from 5 % to 46 % of each batch, and the sex head trains and is saved.
+  - `tests/test_plugin.py` passes. A 50/50 sampler moves women from 5 % to 46 % of each batch, and the sex head trains and is saved.
 
 Logs: [preprocessing/logs/](preprocessing/logs/).

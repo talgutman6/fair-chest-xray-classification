@@ -54,8 +54,8 @@ python kaggle/fetch.py <you>/baseline-densenet121
 
 ## What happens in the session
 
-1. `kaggle_entry.py` clones the repo at `--ref` and installs `timm` if it's missing.
-   It never installs `requirements.txt`; Kaggle's preinstalled PyTorch is used.
+1. `kaggle_entry.py` clones the repo at `--ref`. It never installs `requirements.txt`;
+   Kaggle's preinstalled PyTorch is used.
 2. `run_batch.py` builds an **image cache**: the PNGs of the runs packed once into one array on local
    disk (about 4–6 GB). All runs read it from RAM instead of opening 100k small files over
    the network. The pixel values are identical; only the speed changes. It reads 64 files at a time

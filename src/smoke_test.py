@@ -7,8 +7,6 @@ Steps:
   2. DenseNet-121 (torchvision, ImageNet weights, 14 outputs): BCE-with-logits loss on a small fixed
      subset must drop clearly within a few steps (the model can learn from the data); the 1024-d
      penultimate features (for PCA / t-SNE / sex probe) are extracted.
-  3. ViT-S/16 (timm, ImageNet weights) with ITS OWN normalisation: forward/backward and the 384-d CLS
-     features.
   Also reports seconds per training batch on this machine (only indicative; train on a GPU).
 
 Usage:
@@ -22,7 +20,6 @@ import time
 
 import numpy as np
 import pandas as pd
-import timm
 import torch
 import torch.nn as nn
 import torchvision
@@ -85,7 +82,6 @@ def main():
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--steps", type=int, default=25)
     ap.add_argument("--subset-existing", action="store_true")
-    ap.add_argument("--skip-vit", action="store_true")
     a = ap.parse_args()
     torch.manual_seed(0)
 
@@ -120,24 +116,6 @@ def main():
         feats = torch.flatten(nn.functional.adaptive_avg_pool2d(nn.functional.relu(f), 1), 1)
     assert feats.shape == (4, 1024)
     print(f"  penultimate features {tuple(feats.shape)}")
-
-    if not a.skip_vit:
-        name = "vit_small_patch16_224.augreg_in21k_ft_in1k"
-        print(f"[3] ViT-S/16 (timm {name})")
-        vit = timm.create_model(name, pretrained=True, num_classes=14)
-        cfg = timm.data.resolve_data_config(model=vit)
-        print(f"  timm normalisation: mean {cfg['mean']} std {cfg['std']} input {cfg['input_size']}")
-        vds = NIHDataset(os.path.join(splits, f"seed{a.seed}", a.ratio, "train.csv"), a.img_dir,
-                         mean=cfg["mean"], std=cfg["std"])
-        vx = torch.stack([vds[i]["image"] for i in sel])
-        print(f"  ViT input range [{vx.min():.2f}, {vx.max():.2f}] (expected about [-1, 1])")
-        assert vx.min() >= -1.001 and vx.max() <= 1.001
-        overfit(vit, vx, ys, a.steps, 1e-4, "ViT-S/16")
-        vit.eval()
-        with torch.no_grad():
-            cls = vit.forward_head(vit.forward_features(vx[:4]), pre_logits=True)
-        assert cls.shape == (4, 384)
-        print(f"  CLS features {tuple(cls.shape)}")
 
     print("SMOKE TEST PASSED")
 
