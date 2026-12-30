@@ -29,10 +29,11 @@ IMAGENET_STD = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
 
 class NIHDataset(Dataset):
     def __init__(self, csv_file, img_dir, augmentation=False, pseudo_rgb=True, normalize=True,
-                 mean=None, std=None):
+                 mean=None, std=None, cache=None):
         """mean/std: per-channel normalisation of the backbone's pretrained weights.
-        Default = ImageNet (torchvision DenseNet-121, timm DeiT-S). timm ViT-S 'augreg' weights use
-        0.5/0.5 - take them from timm.data.resolve_data_config(model=m)."""
+        Default = ImageNet mean/std (torchvision DenseNet-121).
+        cache: optional image_cache.ImageCache; images are then read from it instead of the PNG
+        files (same pixel values, faster)."""
         self.data = pd.read_csv(csv_file)
         self.img_dir = img_dir
         self.do_augment = augmentation
@@ -48,14 +49,19 @@ class NIHDataset(Dataset):
         self.paths = [os.path.join(img_dir, p) for p in self.data["path_preproc"]]
         self.labels = self.data[CLASSES].to_numpy(dtype="float32")
         self.sex = self.data["sex_label"].to_numpy(dtype="int64")
+        self.cache = cache
+        self.cache_rows = None if cache is None else cache.rows_for(self.data["path_preproc"].tolist())
 
     def __len__(self):
         return len(self.data)
 
     def __getitem__(self, i):
-        image = imread(self.paths[i]).astype(np.float32) / 255.0   # 224x224 uint8 -> [0,1]
-        if image.ndim == 3:                                           # safety for RGB(A) files
-            image = image[..., 0]
+        if self.cache is not None:
+            image = np.asarray(self.cache.get(self.cache_rows[i]), dtype=np.float32) / 255.0
+        else:
+            image = imread(self.paths[i]).astype(np.float32) / 255.0  # 224x224 uint8 -> [0,1]
+            if image.ndim == 3:                                       # safety for RGB(A) files
+                image = image[..., 0]
         image = torch.from_numpy(image).unsqueeze(0)                  # 1 x H x W
         if self.do_augment:
             image = self.augment(image)

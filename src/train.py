@@ -1,10 +1,9 @@
 """
-train.py - the shared training loop. Every method and both backbones run through this file unchanged;
+train.py - the shared training loop. Every method runs through this file unchanged;
 a method only plugs in through src/methods/ (see methods/base.py).
 
 Example:
   python src/train.py --ratio f10 --seed 0 --backbone densenet121 --method baseline
-  python src/train.py --ratio f10 --seed 0 --backbone vit_s16 --method baseline
   quick CPU check:  ... --limit-train 256 --limit-eval 256 --epochs 1
 
 Output: outputs/<backbone>/<method>[-<tag>]/<ratio>/seed<seed>/
@@ -18,7 +17,6 @@ Evaluate with:  python src/evaluate.py outputs/<...>/seed<seed>
 """
 import argparse
 import json
-import math
 import os
 import random
 import subprocess
@@ -32,14 +30,14 @@ import torch.nn.functional as F
 from sklearn.metrics import roc_auc_score
 from torch.utils.data import DataLoader
 
+from image_cache import ImageCache
 from methods import METHODS, get_method
 from models import BACKBONES, Classifier
 from nih_dataset import CLASSES, NIHDataset
 
-# Starting hyper-parameters per backbone (to be confirmed by the team, then frozen for all methods).
+# Starting hyper-parameters (to be confirmed by the team, then frozen for all methods).
 DEFAULTS = {
     "densenet121": dict(optimizer="adam", lr=1e-4, weight_decay=0.0, schedule="plateau"),
-    "vit_s16": dict(optimizer="adamw", lr=5e-5, weight_decay=0.05, schedule="warmup_cosine"),
 }
 
 
@@ -52,15 +50,16 @@ def parse_args(argv=None):
     ap.add_argument("--method-args", default="{}", help='JSON with method knobs, e.g. \'{"lam": 0.1}\'')
     ap.add_argument("--tag", default="", help="suffix for the run folder, e.g. a hyper-parameter variant")
     ap.add_argument("--img-dir", default="data/NIH/preproc_224x224")
+    ap.add_argument("--cache-dir", default=None,
+                    help="read images from an image_cache.py cache instead of the PNGs (speed only)")
     ap.add_argument("--splits", default="splits")
     ap.add_argument("--out", default="outputs")
     ap.add_argument("--epochs", type=int, default=20)
     ap.add_argument("--early-stop", type=int, default=3, help="stop after this many epochs without val improvement")
-    ap.add_argument("--lr-patience", type=int, default=1, help="plateau schedule: epochs before lr x0.1")
-    ap.add_argument("--warmup-epochs", type=float, default=1.0, help="warmup_cosine schedule")
+    ap.add_argument("--lr-patience", type=int, default=1, help="epochs without val improvement before lr x0.1")
     ap.add_argument("--batch-size", type=int, default=64)
-    ap.add_argument("--lr", type=float, default=None, help="default depends on the backbone")
-    ap.add_argument("--weight-decay", type=float, default=None, help="default depends on the backbone")
+    ap.add_argument("--lr", type=float, default=None, help="default 1e-4")
+    ap.add_argument("--weight-decay", type=float, default=None, help="default 0")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--no-amp", action="store_true", help="disable mixed precision (it is used on GPU only)")
     ap.add_argument("--no-pretrained", action="store_true", help="random init (only for debugging)")
@@ -85,14 +84,18 @@ def restrict(ds, n, seed):
     ds.data = ds.data.iloc[idx].reset_index(drop=True)
     ds.paths = [ds.paths[i] for i in idx]
     ds.labels, ds.sex = ds.labels[idx], ds.sex[idx]
+    if ds.cache_rows is not None:
+        ds.cache_rows = ds.cache_rows[idx]
     return ds
 
 
 def build_loaders(a, method, mean, std):
     d = os.path.join(a.splits, f"seed{a.seed}", a.ratio)
-    train = NIHDataset(os.path.join(d, "train.csv"), a.img_dir, augmentation=True, mean=mean, std=std)
-    val = NIHDataset(os.path.join(d, "val.csv"), a.img_dir, mean=mean, std=std)
-    test = NIHDataset(os.path.join(a.splits, "test.csv"), a.img_dir, mean=mean, std=std)
+    cache = ImageCache(a.cache_dir) if a.cache_dir else None
+    kw_ds = dict(mean=mean, std=std, cache=cache)
+    train = NIHDataset(os.path.join(d, "train.csv"), a.img_dir, augmentation=True, **kw_ds)
+    val = NIHDataset(os.path.join(d, "val.csv"), a.img_dir, **kw_ds)
+    test = NIHDataset(os.path.join(a.splits, "test.csv"), a.img_dir, **kw_ds)
     restrict(train, a.limit_train, a.seed)
     restrict(val, a.limit_eval, a.seed)
     restrict(test, a.limit_eval, a.seed)
@@ -169,17 +172,10 @@ def main(argv=None):
     train_dl, val_dl, test_dl, train, val, test = build_loaders(a, method, model.mean, model.std)
     modules = method.extra_modules(model.feat_dim).to(device)
     params = list(model.parameters()) + list(modules.parameters())
-    opt_cls = torch.optim.Adam if hp["optimizer"] == "adam" else torch.optim.AdamW
-    opt = opt_cls(params, lr=hp["lr"], weight_decay=hp["weight_decay"])
+    opt = torch.optim.Adam(params, lr=hp["lr"], weight_decay=hp["weight_decay"])
 
     steps_per_epoch = len(train_dl) if a.max_steps is None else min(len(train_dl), a.max_steps)
-    total_steps = steps_per_epoch * a.epochs
-    if hp["schedule"] == "plateau":
-        sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, mode="min", factor=0.1, patience=a.lr_patience)
-    else:
-        warm = max(1, int(steps_per_epoch * a.warmup_epochs))
-        sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: (s + 1) / warm if s < warm else
-                                                  0.5 * (1 + math.cos(math.pi * (s - warm) / max(1, total_steps - warm))))
+    sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, mode="min", factor=0.1, patience=a.lr_patience)
     scaler = torch.amp.GradScaler(device.type, enabled=amp)
 
     run_name = a.method + (f"-{a.tag}" if a.tag else "")
@@ -215,8 +211,6 @@ def main(argv=None):
             scaler.scale(loss).backward()
             scaler.step(opt)
             scaler.update()
-            if hp["schedule"] != "plateau":
-                sched.step()
             for k, v in {"train_loss": loss, **parts}.items():
                 sums[k] = sums.get(k, 0.0) + (v.detach().item() if torch.is_tensor(v) else float(v))
             n += 1
@@ -224,8 +218,7 @@ def main(argv=None):
 
         v_logits, _, v_idx = predict(model, val_dl, device, amp)
         v_loss, v_auc = val_metrics(v_logits, val.labels[v_idx])
-        if hp["schedule"] == "plateau":
-            sched.step(v_loss)
+        sched.step(v_loss)
         row = {"epoch": epoch + 1, **{k: s / max(n, 1) for k, s in sums.items()}, "val_loss": v_loss,
                "val_auc": v_auc, "lr": opt.param_groups[0]["lr"], "train_seconds": train_seconds,
                "epoch_seconds": time.time() - t0}

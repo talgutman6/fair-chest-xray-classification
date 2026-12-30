@@ -10,25 +10,25 @@ learning rate, epochs or checkpoint rule, part of the measured gap difference co
 
 Defaults are in `src/train.py` (`DEFAULTS` and the CLI arguments). Do not override them in method runs.
 
-| Setting | DenseNet-121 | ViT-S/16 | Where |
-|---|---|---|---|
-| Pretrained weights | torchvision `IMAGENET1K_V1` | timm `vit_small_patch16_224.augreg_in21k_ft_in1k` | `src/models.py` |
-| Input | 224×224, grayscale repeated to 3 channels | same | `src/nih_dataset.py` |
-| Normalisation | ImageNet mean/std | mean = std = 0.5 (from timm) | `src/models.py` |
-| Optimizer | Adam | AdamW | `train.py` `DEFAULTS` |
-| Learning rate | 1e-4 | 5e-5 | `--lr` |
-| Weight decay | 0 | 0.05 | `--weight-decay` |
-| LR schedule | ×0.1 when val loss does not improve for 1 epoch | 1-epoch linear warm-up, then cosine | `--lr-patience`, `--warmup-epochs` |
-| Batch size | 64 | 64 | `--batch-size` |
-| Max epochs | 20 | 20 | `--epochs` |
-| Early stopping | stop after 3 epochs without val-loss improvement | same | `--early-stop` |
-| Checkpoint kept | lowest validation BCE of the disease head | same | `train.py` |
-| Mixed precision | fp16 on GPU | same | automatic |
-| Training augmentation | horizontal flip (p = 0.5); rotation ±15° and scale 0.9–1.1 (applied with p = 0.5) | same | `src/nih_dataset.py` |
-| Epoch length | one pass over the 45,737 training images | same | methods with a sampler keep this length |
+| Setting | DenseNet-121 | Where |
+|---|---|---|
+| Pretrained weights | torchvision `IMAGENET1K_V1` | `src/models.py` |
+| Input | 224×224, grayscale repeated to 3 channels | `src/nih_dataset.py` |
+| Normalisation | ImageNet mean/std | `src/models.py` |
+| Optimizer | Adam | `train.py` `DEFAULTS` |
+| Learning rate | 1e-4 | `--lr` |
+| Weight decay | 0 | `--weight-decay` |
+| LR schedule | ×0.1 when val loss does not improve for 1 epoch | `--lr-patience` |
+| Batch size | 64 | `--batch-size` |
+| Max epochs | 20 | `--epochs` |
+| Early stopping | stop after 3 epochs without val-loss improvement | `--early-stop` |
+| Checkpoint kept | lowest validation BCE of the disease head | `train.py` |
+| Mixed precision | fp16 on GPU | automatic |
+| Training augmentation | horizontal flip (p = 0.5); rotation ±15° and scale 0.9–1.1 (applied with p = 0.5) | `src/nih_dataset.py` |
+| Epoch length | one pass over the 45,737 training images | methods with a sampler keep this length |
 
 To decide:
-- [ ] Are these values OK for both backbones? (Optional: a short lr check of the baseline on f43 validation only.)
+- [ ] Are these values OK? (Optional: a short lr check of the baseline on f43 validation only.)
 - [ ] Does early stopping use val loss (current) or val macro-AUC?
 
 ## B. Data and seeds
@@ -80,7 +80,7 @@ Tuning rule, the same for everyone:
 - Tune **only on the f10 validation set** (about 650 women), seed 0. Never look at test while tuning.
 - Same budget for every method: at most **N** trials (decide N at the meeting).
 - Pick by **validation worst-group AUC** (or another single criterion agreed at the meeting).
-- Then keep the chosen values fixed for every ratio, seed and backbone.
+- Then keep the chosen values fixed for every ratio and seed.
 
 To decide:
 - [ ] Tuning budget N per method.
@@ -90,13 +90,18 @@ To decide:
 
 | Runs | Count |
 |---|---|
-| Baseline: 5 ratios × 2 seeds × 2 backbones | 20 |
-| Each mitigation method: same grid | 20 each |
+| Baseline: 5 ratios × 2 seeds, DenseNet-121 | 10 |
+| Each mitigation method: same grid | 10 each |
 | First runs (before everything else) | baseline DenseNet-121, f43 and f05, seed 0: measure epoch time and check the f05 gap |
 
+Progress (details in [RUNS.md](RUNS.md)):
+- 2026-12-22: DenseNet-121 is the only architecture. Measured on a Kaggle T4: 1 epoch ≈ 4 min, so a full run ≈ 45 min.
+- 2026-12-22: baseline DenseNet-121, all 5 ratios × seeds 0 1 (10 runs), launched on Kaggle with these PROPOSED settings.
+- 2026-12-23: that baseline is complete. Real time: 31–38 min per run (8–10 epochs), 3.2 GPU-hours for all 10 runs.
+  Results and a first reading are in RUNS.md.
+
 To decide:
-- [ ] Who runs the ViT version of each method (suggestion: each owner runs their own methods on both backbones).
-- [ ] If compute is short: drop ViT for some methods, or drop seed 1? (Decide after the epoch time is known.)
+- [ ] More seeds (3 or 5) for some or all ratios? 10 runs cost about 3.2 GPU-hours, so the weekly 30 h covers about 90 runs.
 
 ## Agreed at the meeting
 
